@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Árbol Binario Genérico - Gráfico</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/gojs@2.3.11/release/go.js"></script>
+    <style>
+        body { background-color: #f0f2f5; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .card { border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 20px; border: none; }
+        .badge-node { font-size: 1.1rem; margin: 3px; font-weight: normal; }
+        
+        /* Contenedor para el diagrama */
+        #myDiagramDiv {
+            width: 100%;
+            height: 450px;
+            background-color: white;
+            border-radius: 12px;
+            border: 2px solid #dee2e6;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container py-5">
+    <h2 class="text-center mb-4 text-primary">🌳 Visualizador y Operaciones de Árbol</h2>
+
+    <div th:class="'alert alert-dismissible fade show alert-' + ${alertType}" role="alert">
+        <strong th:text="${message}"></strong>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card p-4">
+                <h5 class="mb-3 text-secondary">Acciones</h5>
+                
+                <form th:action="@{/insert}" method="post" class="mb-3">
+                    <div class="input-group">
+                        <input type="number" name="val" class="form-control" placeholder="Insertar" required>
+                        <button class="btn btn-success" type="submit">+</button>
+                    </div>
+                </form>
+
+                <form th:action="@{/search}" method="post" class="mb-3">
+                    <div class="input-group">
+                        <input type="number" name="val" class="form-control" placeholder="Buscar / Nivel" required>
+                        <button class="btn btn-info text-white" type="submit">🔍</button>
+                    </div>
+                </form>
+
+                <form th:action="@{/delete}" method="post" class="mb-4">
+                    <div class="input-group">
+                        <input type="number" name="val" class="form-control" placeholder="Eliminar" required>
+                        <button class="btn btn-warning" type="submit">🗑️</button>
+                    </div>
+                </form>
+
+                <div class="d-grid">
+                    <a th:href="@{/clear}" class="btn btn-outline-danger btn-sm">Borrar Árbol Completo</a>
+                </div>
+            </div>
+
+            <div class="card p-3">
+                <h5 class="text-secondary">Propiedades</h5>
+                <div class="row mt-2 small">
+                    <div class="col-6 mb-1"><strong>Peso:</strong> <span th:text="${size}"></span></div>
+                    <div class="col-6 mb-1"><strong>Altura:</strong> <span th:text="${height}"></span></div>
+                    <div class="col-6 mb-1"><strong>Hojas:</strong> <span th:text="${leaves}"></span></div>
+                    <div class="col-12 mt-2 border-top pt-2">
+                        <strong>Menor:</strong> <span th:text="${min != null ? min.getData() : '∅'}"></span> | 
+                        <strong>Mayor:</strong> <span th:text="${max != null ? max.getData() : '∅'}"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card h-100 p-0 overflow-hidden">
+                <div class="p-3 border-bottom">
+                    <h5 class="m-0 text-secondary">Representación Visual (GoJS)</h5>
+                </div>
+                <div id="myDiagramDiv"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card p-4">
+                <h5 class="mb-3 text-secondary">Recorridos</h5>
+                <div class="mb-3">
+                    <strong>Inorden:</strong> 
+                    <span th:each="d : ${inOrder}" class="badge bg-primary badge-node" th:text="${d}"></span>
+                </div>
+                <div>
+                    <strong>Preorden:</strong> 
+                    <span th:each="d : ${preOrder}" class="badge bg-success badge-node" th:text="${d}"></span>
+                </div>
+                <div>
+                    <strong>Postorden:</strong> 
+                    <span th:each="d : ${postOrder}" class="badge bg-info text-white badge-node" th:text="${d}"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script th:inline="javascript">
+    function initTree() {
+        const $ = go.GraphObject.make;  // Simplificación para crear elementos GoJS
+
+        // Iniciar el diagrama en el DIV con ID 'myDiagramDiv'
+        myDiagram = $(go.Diagram, "myDiagramDiv", {
+            allowCopy: false,
+            allowDelete: false,
+            allowMove: false, // El layout automático se encarga de posicionar
+            // Usar un TreeLayout automático (arriba a abajo)
+            layout: $(go.TreeLayout, { angle: 90, layerSpacing: 50, nodeSpacing: 40, alignment: go.TreeLayout.AlignmentCenterChildren, compaction: go.TreeLayout.CompactionStandard, sorting: go.TreeLayout.SortingAscending })
+        });
+
+        // Definir cómo se ve un NODO (el Círculo)
+        myDiagram.nodeTemplate =
+            $(go.Node, "Auto",
+                // Fondo circular
+                $(go.Shape, "Circle", {
+                    fill: "white", 
+                    stroke: "#0d6efd", // Azul Bootstrap
+                    strokeWidth: 2,
+                    desiredSize: new go.Size(40, 40) // Círculos fijos
+                }),
+                // Texto central
+                $(go.TextBlock, { margin: 2, stroke: "#333", font: "bold 12px Segoe UI" },
+                    new go.Binding("text")) // Vincula el atributo 'text' del JSON
+            );
+
+        // Definir cómo se ve una LÍNEA (Edge)
+        myDiagram.linkTemplate =
+            $(go.Link, { routing: go.Link.Normal, corner: 5 },
+                $(go.Shape, { strokeWidth: 1.5, stroke: "#bbb" })
+            );
+
+        // --- Cargar Datos enviados desde Java ---
+        // Thymeleaf inyecta el JSON generado en el controlador
+        const nodeDataArray = JSON.parse([[${treeJsonData}]]);
+        
+        myDiagram.model = new go.TreeModel(nodeDataArray);
+    }
+
+    // Ejecutar la función cuando cargue la página
+    window.addEventListener('DOMContentLoaded', initTree);
+</script>
+
+</body>
+</html>
